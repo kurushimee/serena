@@ -17,7 +17,12 @@ def _pipe_stdin_to_socket(sock: socket.socket) -> None:
     stdin = sys.stdin.buffer
     try:
         while True:
-            data = stdin.read(BUFFER_SIZE)
+            # IMPORTANT: read1 (not read). BufferedReader.read(N) blocks until N
+            # bytes have arrived OR EOF; on a long-lived stdin pipe that means
+            # any sub-buffer-sized LSP message (e.g. a 1KB initialize) gets stuck
+            # in the buffer and never reaches the socket. read1 issues a single
+            # underlying read and returns whatever is available.
+            data = stdin.read1(BUFFER_SIZE)
             if not data:
                 break
             sock.sendall(data)
